@@ -112,9 +112,15 @@ export class EscposPrinterExecutor implements IPrinterExecutor {
 							});
 						} else {
 							// Handle async operations
-							let completed = 0;
+							let asyncOperationCount = 0;
+							let completedCount = 0;
 							let hasError = false;
 
+							// First, count total async operations we'll process
+							const asyncBlocks = blocks.filter((b) => b.type === 'qrcode' || b.type === 'image');
+							asyncOperationCount = asyncBlocks.length;
+
+							// Process async operations
 							for (let i = 0; i < blocks.length; i++) {
 								const block = blocks[i];
 
@@ -131,11 +137,11 @@ export class EscposPrinterExecutor implements IPrinterExecutor {
 											return;
 										}
 
-										completed++;
+										completedCount++;
 										printer.align('lt').newLine();
 
 										// If all async operations are done
-										if (completed === qrcodeCount + imageCount) {
+										if (completedCount === asyncOperationCount) {
 											if (shouldCut) {
 												printer.cut();
 											}
@@ -162,11 +168,11 @@ export class EscposPrinterExecutor implements IPrinterExecutor {
 											return;
 										}
 
-										completed++;
+										completedCount++;
 										printer.align('lt').newLine();
 
 										// If all async operations are done
-										if (completed === qrcodeCount + imageCount) {
+										if (completedCount === asyncOperationCount) {
 											if (shouldCut) {
 												printer.cut();
 											}
@@ -279,18 +285,21 @@ export class EscposPrinterExecutor implements IPrinterExecutor {
 
 		// Build barcode options
 		const barcodeOpts: Record<string, any> = {};
-		if (settings.width) {
-			barcodeOpts.width = settings.width;
+		if (settings.width && settings.width > 0) {
+			barcodeOpts.width = Math.min(5, Math.max(1, settings.width));
 		}
-		if (settings.height) {
-			barcodeOpts.height = settings.height;
+		if (settings.height && settings.height > 0) {
+			barcodeOpts.height = Math.min(255, Math.max(1, settings.height));
 		}
 		if (settings.barcodePosition) {
 			barcodeOpts.position = this.mapBarcodePosition(settings.barcodePosition);
 		}
 
+		// Get barcode format - ensure it's valid
+		const format = settings.barcodeFormat || 'CODE39';
+
 		// Print barcode
-		printer.barcode(value, settings.barcodeFormat || 'CODE39', barcodeOpts).newLine();
+		printer.barcode(value, format, barcodeOpts).newLine();
 
 		// Reset alignment
 		printer.align('lt');

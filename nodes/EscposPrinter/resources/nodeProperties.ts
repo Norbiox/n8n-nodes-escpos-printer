@@ -57,15 +57,91 @@ const contentBlocksProperty: INodeProperties = {
 	},
 	options: [
 		{
-			displayName: 'Text Block',
+			displayName: 'Content Block',
 			name: 'values',
+			// eslint-disable-next-line n8n-nodes-base/node-param-fixed-collection-type-unsorted-items
 			values: [
 				{
-					displayName: 'Type',
+					displayName: 'Block Type',
 					name: 'type',
-					type: 'hidden',
+					type: 'options',
+					options: [
+						{
+							name: 'Text',
+							value: 'text',
+						},
+						{
+							name: 'Barcode',
+							value: 'barcode',
+						},
+						{
+							name: 'QR Code',
+							value: 'qrcode',
+						},
+						{
+							name: 'Image',
+							value: 'image',
+						},
+					],
 					default: 'text',
+					description: 'Type of content block',
 				},
+				// Barcode-specific fields
+				{
+					displayName: 'Barcode Format',
+					name: 'format',
+					type: 'options',
+					options: BARCODE_FORMATS,
+					default: 'CODE39',
+					displayOptions: {
+						show: {
+							type: ['barcode'],
+						},
+					},
+				},
+				{
+					displayName: 'Barcode Value',
+					name: 'value',
+					type: 'string',
+					default: '',
+					description: 'The value to encode in the barcode',
+					displayOptions: {
+						show: {
+							type: ['barcode'],
+						},
+					},
+				},
+				// Image-specific fields
+				{
+					displayName: 'Image URL/Path',
+					name: 'url',
+					type: 'string',
+					default: '',
+					description: 'URL or path to the image file',
+					placeholder: 'https://example.com/image.png or /path/to/image.png',
+					displayOptions: {
+						show: {
+							type: ['image'],
+						},
+					},
+				},
+				// QR Code-specific fields
+				{
+					displayName: 'QR Code Data',
+					name: 'data',
+					type: 'string',
+					typeOptions: {
+						rows: 2,
+					},
+					default: '',
+					description: 'The data to encode in the QR code (URL, text, etc.)',
+					displayOptions: {
+						show: {
+							type: ['qrcode'],
+						},
+					},
+				},
+				// Text-specific fields
 				{
 					displayName: 'Text Content',
 					name: 'text',
@@ -74,15 +150,25 @@ const contentBlocksProperty: INodeProperties = {
 						rows: 3,
 					},
 					default: '',
-					required: true,
 					description: 'The text to print. Supports n8n expressions for dynamic content.',
+					displayOptions: {
+						show: {
+							type: ['text'],
+						},
+					},
 				},
+				// Advanced options for Text - at the bottom
 				{
-					displayName: 'Advanced',
+					displayName: 'Advanced Options',
 					name: 'advancedOptions',
 					type: 'collection',
 					placeholder: 'Add advanced options',
 					default: {},
+					displayOptions: {
+						show: {
+							type: ['text'],
+						},
+					},
 					options: [
 						{
 							displayName: 'Alignment',
@@ -142,38 +228,18 @@ const contentBlocksProperty: INodeProperties = {
 						},
 					],
 				},
-			],
-		},
-		{
-			displayName: 'Barcode Block',
-			name: 'values',
-			values: [
+				// Advanced options for Barcode - at the bottom
 				{
-					displayName: 'Type',
-					name: 'type',
-					type: 'hidden',
-					default: 'barcode',
-				},
-				{
-					displayName: 'Barcode Value',
-					name: 'value',
-					type: 'string',
-					default: '',
-					description: 'The value to encode in the barcode',
-				},
-				{
-					displayName: 'Barcode Format',
-					name: 'format',
-					type: 'options',
-					options: BARCODE_FORMATS,
-					default: 'CODE39',
-				},
-				{
-					displayName: 'Advanced',
+					displayName: 'Advanced Options',
 					name: 'advancedOptions',
 					type: 'collection',
 					placeholder: 'Add advanced options',
 					default: {},
+					displayOptions: {
+						show: {
+							type: ['barcode'],
+						},
+					},
 					options: [
 						{
 							displayName: 'Alignment',
@@ -220,34 +286,18 @@ const contentBlocksProperty: INodeProperties = {
 						},
 					],
 				},
-			],
-		},
-		{
-			displayName: 'QR Code Block',
-			name: 'values',
-			values: [
+				// Advanced options for QR Code - at the bottom
 				{
-					displayName: 'Type',
-					name: 'type',
-					type: 'hidden',
-					default: 'qrcode',
-				},
-				{
-					displayName: 'QR Code Data',
-					name: 'data',
-					type: 'string',
-					typeOptions: {
-						rows: 2,
-					},
-					default: '',
-					description: 'The data to encode in the QR code (URL, text, etc.)',
-				},
-				{
-					displayName: 'Advanced',
+					displayName: 'Advanced Options',
 					name: 'advancedOptions',
 					type: 'collection',
 					placeholder: 'Add advanced options',
 					default: {},
+					displayOptions: {
+						show: {
+							type: ['qrcode'],
+						},
+					},
 					options: [
 						{
 							displayName: 'Alignment',
@@ -257,11 +307,11 @@ const contentBlocksProperty: INodeProperties = {
 							default: 'center',
 						},
 						{
-							displayName: 'Width',
-							name: 'width',
-							type: 'number',
-							default: 1,
-							description: 'QR code width',
+							displayName: 'Font',
+							name: 'font',
+							type: 'options',
+							options: FONT_OPTIONS,
+							default: 'A',
 						},
 						{
 							displayName: 'Height',
@@ -271,40 +321,26 @@ const contentBlocksProperty: INodeProperties = {
 							description: 'QR code height',
 						},
 						{
-							displayName: 'Font',
-							name: 'font',
-							type: 'options',
-							options: FONT_OPTIONS,
-							default: 'A',
+							displayName: 'Width',
+							name: 'width',
+							type: 'number',
+							default: 1,
+							description: 'QR code width',
 						},
 					],
 				},
-			],
-		},
-		{
-			displayName: 'Image Block',
-			name: 'values',
-			values: [
+				// Advanced options for Image - at the bottom
 				{
-					displayName: 'Type',
-					name: 'type',
-					type: 'hidden',
-					default: 'image',
-				},
-				{
-					displayName: 'Image URL/Path',
-					name: 'url',
-					type: 'string',
-					default: '',
-					description: 'URL or path to the image file',
-					placeholder: 'https://example.com/image.png or /path/to/image.png',
-				},
-				{
-					displayName: 'Advanced',
+					displayName: 'Advanced Options',
 					name: 'advancedOptions',
 					type: 'collection',
 					placeholder: 'Add advanced options',
 					default: {},
+					displayOptions: {
+						show: {
+							type: ['image'],
+						},
+					},
 					options: [
 						{
 							displayName: 'Alignment',
@@ -314,11 +350,11 @@ const contentBlocksProperty: INodeProperties = {
 							default: 'left',
 						},
 						{
-							displayName: 'Width',
-							name: 'width',
-							type: 'number',
-							default: 1,
-							description: 'Image width',
+							displayName: 'Font',
+							name: 'font',
+							type: 'options',
+							options: FONT_OPTIONS,
+							default: 'A',
 						},
 						{
 							displayName: 'Height',
@@ -328,11 +364,11 @@ const contentBlocksProperty: INodeProperties = {
 							description: 'Image height',
 						},
 						{
-							displayName: 'Font',
-							name: 'font',
-							type: 'options',
-							options: FONT_OPTIONS,
-							default: 'A',
+							displayName: 'Width',
+							name: 'width',
+							type: 'number',
+							default: 1,
+							description: 'Image width',
 						},
 					],
 				},

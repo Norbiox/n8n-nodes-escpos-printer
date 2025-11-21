@@ -157,8 +157,15 @@ export class EscposPrinter implements INodeType {
 				for (const blockData of contentsWrapper.values) {
 					const blockType = blockData.type as string;
 
+					// Flatten advancedOptions into the block data
+					// The UI nests them, but our types expect them at the top level
+					let flattenedBlock = { ...blockData };
+					if (blockData.advancedOptions) {
+						flattenedBlock = { ...flattenedBlock, ...blockData.advancedOptions };
+					}
+
 					// Create content block with proper typing
-					const contentBlock: ContentBlock = blockData as unknown as ContentBlock;
+					const contentBlock: ContentBlock = flattenedBlock as unknown as ContentBlock;
 
 					// Validate the block
 					validateContentBlock(contentBlock);
