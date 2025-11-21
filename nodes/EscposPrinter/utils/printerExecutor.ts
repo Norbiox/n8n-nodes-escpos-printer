@@ -1,0 +1,331 @@
+/* eslint-disable @n8n/community-nodes/no-restricted-imports, @typescript-eslint/no-require-imports, @typescript-eslint/no-explicit-any */
+/**
+ * Printer executor
+ * Handles actual communication with escpos printers
+ * Note: This file uses escpos library which requires suppress eslint rules for local development
+ */
+
+import type { ResolvedBlockSettings } from '../types';
+
+/**
+ * Interface for printer executor
+ * Abstracts printer communication
+ */
+export interface IPrinterExecutor {
+	printJob(
+		blocks: Array<{
+			type: 'text' | 'barcode' | 'qrcode' | 'image';
+			content: string;
+			settings: ResolvedBlockSettings;
+		}>,
+		shouldCut: boolean,
+	): Promise<void>;
+}
+
+/**
+ * Escpos printer executor
+ * Uses the escpos library to communicate with printers
+ * The escpos library uses a callback-based fluent API
+ */
+export class EscposPrinterExecutor implements IPrinterExecutor {
+	private connectionType: 'network' | 'usb';
+	private connectionOptions: { host?: string; port?: number; path?: string };
+
+	constructor(connectionType: 'network' | 'usb', connectionOptions: { host?: string; port?: number; path?: string }) {
+		this.connectionType = connectionType;
+		this.connectionOptions = connectionOptions;
+	}
+
+	/**
+	 * Execute a complete print job with all content blocks
+	 */
+	async printJob(
+		blocks: Array<{
+			type: 'text' | 'barcode' | 'qrcode' | 'image';
+			content: string;
+			settings: ResolvedBlockSettings;
+		}>,
+		shouldCut: boolean,
+	): Promise<void> {
+		return new Promise<void>((resolve, reject) => {
+			try {
+				const Escpos = require('escpos');
+				let device: any;
+
+				// Create device
+				if (this.connectionType === 'network') {
+					const { Network } = Escpos;
+					device = new Network(
+						this.connectionOptions.host,
+						this.connectionOptions.port || 9100,
+					);
+				} else if (this.connectionType === 'usb') {
+					const { USB } = Escpos;
+					device = new USB(this.connectionOptions.path);
+				} else {
+					reject(new Error(`Unknown connection type: ${this.connectionType}`));
+					return;
+				}
+
+				// Open device and execute all commands
+				device.open((err: Error | null) => {
+					if (err) {
+						reject(new Error(`Failed to open printer: ${err.message}`));
+						return;
+					}
+
+					try {
+						const printer = new Escpos.Printer(device);
+
+						// Process each block
+						let qrcodeCount = 0;
+						let imageCount = 0;
+
+						for (let i = 0; i < blocks.length; i++) {
+							const block = blocks[i];
+							const isQRCode = block.type === 'qrcode';
+							const isImage = block.type === 'image';
+
+							// For async operations (QR, image), we need to handle them specially
+							if (isQRCode) {
+								qrcodeCount++;
+							} else if (isImage) {
+								imageCount++;
+							} else {
+								// Synchronous operations (text, barcode)
+								this.executeBlock(printer, block);
+							}
+						}
+
+						// If there are no async operations, proceed to cut and close
+						if (qrcodeCount === 0 && imageCount === 0) {
+							if (shouldCut) {
+								printer.cut();
+							}
+							printer.close();
+							device.close((closeErr: Error | null) => {
+								if (closeErr) {
+									reject(new Error(`Failed to close printer: ${closeErr.message}`));
+								} else {
+									resolve();
+								}
+							});
+						} else {
+							// Handle async operations
+							let completed = 0;
+							let hasError = false;
+
+							for (let i = 0; i < blocks.length; i++) {
+								const block = blocks[i];
+
+								if (block.type === 'qrcode') {
+									// Synchronous alignment before async QR
+									printer.align(this.mapAlignment(block.settings.alignment));
+
+									printer.qrimage(block.content, (qrErr: Error | null) => {
+										if (qrErr) {
+											if (!hasError) {
+												hasError = true;
+												reject(new Error(`Failed to print QR code: ${qrErr.message}`));
+											}
+											return;
+										}
+
+										completed++;
+										printer.align('lt').newLine();
+
+										// If all async operations are done
+										if (completed === qrcodeCount + imageCount) {
+											if (shouldCut) {
+												printer.cut();
+											}
+											printer.close();
+											device.close((closeErr: Error | null) => {
+												if (closeErr) {
+													reject(new Error(`Failed to close printer: ${closeErr.message}`));
+												} else {
+													resolve();
+												}
+											});
+										}
+									});
+								} else if (block.type === 'image') {
+									// Synchronous alignment before async image
+									printer.align(this.mapAlignment(block.settings.alignment));
+
+									printer.image(block.content, (imgErr: Error | null) => {
+										if (imgErr) {
+											if (!hasError) {
+												hasError = true;
+												reject(new Error(`Failed to print image: ${imgErr.message}`));
+											}
+											return;
+										}
+
+										completed++;
+										printer.align('lt').newLine();
+
+										// If all async operations are done
+										if (completed === qrcodeCount + imageCount) {
+											if (shouldCut) {
+												printer.cut();
+											}
+											printer.close();
+											device.close((closeErr: Error | null) => {
+												if (closeErr) {
+													reject(new Error(`Failed to close printer: ${closeErr.message}`));
+												} else {
+													resolve();
+												}
+											});
+										}
+									});
+								}
+							}
+						}
+					} catch (error) {
+						if (error instanceof Error) {
+							reject(new Error(`Print job failed: ${error.message}`));
+						} else {
+							reject(error);
+						}
+					}
+				});
+			} catch (error) {
+				if (error instanceof Error) {
+					reject(new Error(`Printer initialization failed: ${error.message}`));
+				} else {
+					reject(error);
+				}
+			}
+		});
+	}
+
+	/**
+	 * Execute a single block command
+	 */
+	private executeBlock(
+		printer: any,
+		block: {
+			type: 'text' | 'barcode' | 'qrcode' | 'image';
+			content: string;
+			settings: ResolvedBlockSettings;
+		},
+	): void {
+		const { type, content, settings } = block;
+
+		switch (type) {
+			case 'text':
+				this.executeText(printer, content, settings);
+				break;
+			case 'barcode':
+				this.executeBarcode(printer, content, settings);
+				break;
+			case 'qrcode':
+				// QR code is handled separately (async)
+				break;
+			case 'image':
+				// Image is handled separately (async)
+				break;
+		}
+	}
+
+	/**
+	 * Execute text printing
+	 */
+	private executeText(printer: any, content: string, settings: ResolvedBlockSettings): void {
+		// Apply alignment
+		printer.align(this.mapAlignment(settings.alignment));
+
+		// Apply styling
+		const style: string[] = [];
+		if (settings.bold) {
+			style.push('B');
+		}
+		if (settings.underline) {
+			style.push('U');
+		}
+		if (settings.reverseMode) {
+			style.push('R');
+		}
+
+		if (style.length > 0) {
+			printer.style(style.join(''));
+		}
+
+		// Apply size
+		if (settings.width || settings.height) {
+			printer.size(settings.width || 1, settings.height || 1);
+		}
+
+		// Apply font
+		if (settings.font === 'B') {
+			printer.font('B');
+		}
+
+		// Print text
+		printer.text(content).newLine();
+
+		// Reset to defaults
+		printer.align('lt').style('normal').size(1, 1).font('A');
+	}
+
+	/**
+	 * Execute barcode printing
+	 */
+	private executeBarcode(printer: any, value: string, settings: ResolvedBlockSettings): void {
+		// Apply alignment
+		printer.align(this.mapAlignment(settings.alignment));
+
+		// Build barcode options
+		const barcodeOpts: Record<string, any> = {};
+		if (settings.width) {
+			barcodeOpts.width = settings.width;
+		}
+		if (settings.height) {
+			barcodeOpts.height = settings.height;
+		}
+		if (settings.barcodePosition) {
+			barcodeOpts.position = this.mapBarcodePosition(settings.barcodePosition);
+		}
+
+		// Print barcode
+		printer.barcode(value, settings.barcodeFormat || 'CODE39', barcodeOpts).newLine();
+
+		// Reset alignment
+		printer.align('lt');
+	}
+
+	/**
+	 * Map alignment to escpos value
+	 */
+	private mapAlignment(alignment: string): string {
+		switch (alignment) {
+			case 'center':
+				return 'ct';
+			case 'right':
+				return 'rt';
+			case 'left':
+			default:
+				return 'lt';
+		}
+	}
+
+	/**
+	 * Map barcode position enum to escpos value
+	 */
+	private mapBarcodePosition(position?: string): string {
+		switch (position) {
+			case 'OFF':
+				return 'OFF';
+			case 'ABV':
+				return 'ABV';
+			case 'BLW':
+				return 'BLW';
+			case 'BTH':
+				return 'BTH';
+			default:
+				return 'BLW';
+		}
+	}
+}

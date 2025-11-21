@@ -1,0 +1,18 @@
+{
+	"node": "n8n-nodes-escpos-printer",
+	"nodeVersion": "1.0",
+	"codexVersion": "1.0",
+	"categories": ["Output", "Utilities"],
+	"resources": {
+		"credentialDocumentation": [
+			{
+				"url": "https://github.com/n8n-community/n8n-nodes-escpos-printer#credentials"
+			}
+		],
+		"primaryDocumentation": [
+			{
+				"url": "https://github.com/n8n-community/n8n-nodes-escpos-printer#readme"
+			}
+		]
+	}
+}
