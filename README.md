@@ -8,13 +8,13 @@ A powerful n8n community node for integrating with ESC/POS compatible printers. 
 ## Features
 
 - 🖨️ **Network & USB Support**: Connect to printers via Ethernet (TCP/IP) or USB
-- 📝 **Rich Content**: Print text, barcodes, QR codes, and images
+- 📝 **Rich Content**: Print text, barcodes, QR codes, images, and horizontal lines
 - 🎨 **Flexible Formatting**: Control alignment, font size, bold, underline, reverse mode
-- 📦 **Content Blocks**: Repeatable blocks for complex layouts
+- 📦 **Content Blocks**: Repeatable, reorderable blocks for complex layouts
 - ⚙️ **Global & Per-Block Settings**: Set defaults globally, override per-block
 - 📊 **Multiple Barcode Formats**: UPC-A, UPC-E, EAN13, EAN8, CODE39, ITF, NW7
 - 🌍 **Character Encoding**: UTF-8, GB18030, CP857, ASCII, ISO-8859-1, Shift JIS, EUC-JP
-- ✂️ **Paper Control**: Automatic paper cutting after printing
+- ✂️ **Paper Control**: Automatic paper cutting with spacing before cut
 - 🔒 **Secure**: Uses n8n's encrypted credential system
 
 ## Installation
@@ -33,7 +33,9 @@ npm install n8n-nodes-escpos-printer
 
 Then add the node to your n8n custom nodes configuration.
 
-## Credentials Setup
+## Printer Configuration
+
+Printer connection details are configured directly in the node (no separate credentials needed).
 
 ### Network Printer
 
@@ -55,8 +57,8 @@ For printers connected via USB to the n8n machine:
 
 1. Add the ESC/POS Printer node to your workflow
 2. Select printer type (Network or USB)
-3. Choose or create printer credentials
-4. Add content blocks (Text, Barcode, QR Code, Image)
+3. Enter printer connection details (IP + port for network, device path for USB)
+4. Add content blocks (Text, Barcode, QR Code, Image, or Horizontal Line)
 5. Execute the workflow
 
 ### Simple Example: Print a Receipt
@@ -64,9 +66,12 @@ For printers connected via USB to the n8n machine:
 ```
 Node Settings:
 ├─ Printer Type: Network
+├─ IP Address: 192.168.1.100
+├─ Port: 9100
 ├─ Content Blocks:
 │  ├─ Text: "RECEIPT"
 │  ├─ Text: "Item 1: $10.00"
+│  ├─ Horizontal Line
 │  └─ Text: "Total: $10.00"
 └─ Cut Paper: ON
 ```
@@ -86,7 +91,7 @@ Node Settings:
 
 ### Content Blocks
 
-Add one or more content blocks to your print job. Supported types:
+Add one or more content blocks to your print job. Blocks can be reordered by dragging. Supported types:
 
 #### Text Block
 Print formatted text with optional styling.
@@ -101,21 +106,33 @@ Print barcodes in multiple formats.
 **Fields:**
 - Barcode value (supports n8n expressions)
 - Format: UPC-A, UPC-E, EAN13, EAN8, CODE39, ITF, NW7
-- Advanced: Alignment, Font, Height, Include Parity, Number Position, Width
+- Number Position: OFF (default), ABV, BLW, BTH - whether to display barcode numbers
+- Advanced: Alignment, Font, Height, Include Parity, Width
+
+**Default Behavior:** By default, barcodes print **without numbers**. Use "Number Position" to add them.
 
 #### QR Code Block
 Print QR codes with embedded data.
 
 **Fields:**
 - QR data: URL, text, contact info, etc. (supports n8n expressions)
-- Advanced: Alignment, Font, Height, Width
+- Advanced: Alignment (default: center), Font, Height, Width
+
+**Default Behavior:** QR codes are **centered by default**.
 
 #### Image Block
 Print images from URL or file path.
 
 **Fields:**
 - Image URL/Path (supports n8n expressions)
-- Advanced: Alignment, Font, Height, Width
+- Advanced: Alignment (default: left), Font, Height, Width
+
+#### Horizontal Line Block
+Print a horizontal line across the printer width.
+
+**Fields:**
+- No additional configuration needed
+- Uses printer's native line drawing function for optimal appearance
 
 ## Usage Examples
 
@@ -206,9 +223,49 @@ Print images from URL or file path.
         "type": "barcode",
         "value": "{{$json.receiptNumber}}",
         "format": "CODE39",
+        "position": "BLW",
         "advancedOptions": {
           "height": 60,
           "width": 2
+        }
+      }
+    ]
+  },
+  "cutPaper": true
+}
+```
+
+### Receipt with Divider Lines
+
+```json
+{
+  "printer": "network",
+  "contents": {
+    "values": [
+      {
+        "type": "text",
+        "text": "ITEMIZED RECEIPT"
+      },
+      {
+        "type": "line"
+      },
+      {
+        "type": "text",
+        "text": "Item 1: $10.00"
+      },
+      {
+        "type": "text",
+        "text": "Item 2: $15.00"
+      },
+      {
+        "type": "line"
+      },
+      {
+        "type": "text",
+        "text": "TOTAL: $25.00",
+        "advancedOptions": {
+          "bold": true,
+          "alignment": "right"
         }
       }
     ]
