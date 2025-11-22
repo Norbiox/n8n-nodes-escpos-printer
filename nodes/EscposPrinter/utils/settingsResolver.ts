@@ -9,6 +9,7 @@ import type {
 	FontOption,
 	GlobalFormattingSettings,
 	ImageContentBlock,
+	LineContentBlock,
 	QRCodeContentBlock,
 	ResolvedBlockSettings,
 	TextAlignment,
@@ -108,6 +109,17 @@ export function resolveBlockSettings(
 				height: imageBlock.height ?? DEFAULT_IMAGE_SETTINGS.height,
 				font: imageBlock.font ?? DEFAULT_IMAGE_SETTINGS.font,
 				// Image doesn't use bold, underline, lineSpacing, reverseMode
+				bold: false,
+				underline: false,
+				lineSpacing: 0,
+				reverseMode: false,
+			};
+		}
+
+		case 'line': {
+			return {
+				...baseSettings,
+				// Line doesn't use bold, underline, lineSpacing, reverseMode
 				bold: false,
 				underline: false,
 				lineSpacing: 0,

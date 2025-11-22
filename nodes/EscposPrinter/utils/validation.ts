@@ -6,6 +6,7 @@ import type {
 	BarcodeContentBlock,
 	ContentBlock,
 	ImageContentBlock,
+	LineContentBlock,
 	QRCodeContentBlock,
 	TextContentBlock,
 } from '../types';
@@ -35,6 +36,9 @@ export function validateContentBlock(block: ContentBlock): void {
 			break;
 		case 'image':
 			validateImageBlock(block as ImageContentBlock);
+			break;
+		case 'line':
+			// Line blocks have no required validation
 			break;
 		default:
 			throw new Error(`Unknown content block type: ${(block as unknown as ContentBlock).type}`);

@@ -5,6 +5,7 @@ import type {
 	BarcodeContentBlock,
 	ContentBlock,
 	ImageContentBlock,
+	LineContentBlock,
 	PrinterCredentials,
 	QRCodeContentBlock,
 	ResolvedBlockSettings,
@@ -120,7 +121,7 @@ export class EscposPrinter implements INodeType {
 
 				// Collect all content blocks
 				const printBlocks: Array<{
-					type: 'text' | 'barcode' | 'qrcode' | 'image';
+					type: 'text' | 'barcode' | 'qrcode' | 'image' | 'line';
 					content: string;
 					settings: ResolvedBlockSettings;
 				}> = [];
@@ -187,6 +188,16 @@ export class EscposPrinter implements INodeType {
 							printBlocks.push({
 								type: 'image',
 								content: imageBlock.url,
+								settings: resolvedSettings,
+							});
+							blocksPrinted++;
+							break;
+						}
+
+						case 'line': {
+							printBlocks.push({
+								type: 'line',
+								content: '',
 								settings: resolvedSettings,
 							});
 							blocksPrinted++;

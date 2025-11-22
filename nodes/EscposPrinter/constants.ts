@@ -94,7 +94,7 @@ export const DEFAULT_BARCODE_SETTINGS = {
 	alignment: 'center' as TextAlignment,
 	width: 1,
 	height: 100,
-	position: 'BLW' as BarcodePosition,
+	position: 'OFF' as BarcodePosition,
 	includeParity: true,
 	font: 'A' as FontOption,
 };

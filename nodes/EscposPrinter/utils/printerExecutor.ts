@@ -8,6 +8,7 @@
 
 import { sleep } from 'n8n-workflow';
 import type { ResolvedBlockSettings } from '../types';
+import { DEFAULT_QR_SETTINGS } from '../constants';
 
 /**
  * Interface for printer executor
@@ -43,7 +44,7 @@ export class EscposPrinterExecutor implements IPrinterExecutor {
 	 */
 	async printJob(
 		blocks: Array<{
-			type: 'text' | 'barcode' | 'qrcode' | 'image';
+			type: 'text' | 'barcode' | 'qrcode' | 'image' | 'line';
 			content: string;
 			settings: ResolvedBlockSettings;
 		}>,
@@ -180,7 +181,9 @@ export class EscposPrinterExecutor implements IPrinterExecutor {
 
 								if (block.type === 'qrcode') {
 									// Synchronous alignment before async QR
-									printer.align(this.mapAlignment(block.settings.alignment));
+									const alignment = block.settings.alignment || DEFAULT_QR_SETTINGS.alignment;
+									console.log('Alignment: ', alignment)
+									printer.align(this.mapAlignment(alignment));
 
 									printer.qrimage(block.content, (qrErr: Error | null) => {
 										if (qrErr) {
@@ -213,7 +216,9 @@ export class EscposPrinterExecutor implements IPrinterExecutor {
 									});
 								} else if (block.type === 'image') {
 									// Synchronous alignment before async image
-									printer.align(this.mapAlignment(block.settings.alignment));
+									// Default to left alignment for images if not explicitly set
+									const alignment = block.settings.alignment || 'left';
+									printer.align(this.mapAlignment(alignment));
 
 									printer.image(block.content, (imgErr: Error | null) => {
 										if (imgErr) {
@@ -272,7 +277,7 @@ export class EscposPrinterExecutor implements IPrinterExecutor {
 	private executeBlock(
 		printer: any,
 		block: {
-			type: 'text' | 'barcode' | 'qrcode' | 'image';
+			type: 'text' | 'barcode' | 'qrcode' | 'image' | 'line';
 			content: string;
 			settings: ResolvedBlockSettings;
 		},
@@ -285,6 +290,9 @@ export class EscposPrinterExecutor implements IPrinterExecutor {
 				break;
 			case 'barcode':
 				this.executeBarcode(printer, content, settings);
+				break;
+			case 'line':
+				this.executeLine(printer);
 				break;
 			case 'qrcode':
 				// QR code is handled separately (async)
@@ -365,6 +373,13 @@ export class EscposPrinterExecutor implements IPrinterExecutor {
 
 		// Reset alignment
 		printer.align('lt');
+	}
+
+	/**
+	 * Execute horizontal line printing
+	 */
+	private executeLine(printer: any): void {
+		printer.drawLine();
 	}
 
 	/**

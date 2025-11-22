@@ -99,6 +99,7 @@ const contentBlocksProperty: INodeProperties = {
 	type: 'fixedCollection',
 	typeOptions: {
 		multipleValues: true,
+		sortable: true,
 	},
 	default: {
 		values: [
@@ -135,6 +136,10 @@ const contentBlocksProperty: INodeProperties = {
 							name: 'Image',
 							value: 'image',
 						},
+						{
+							name: 'Horizontal Line',
+							value: 'line',
+						},
 					],
 					default: 'text',
 					description: 'Type of content block',
@@ -158,6 +163,19 @@ const contentBlocksProperty: INodeProperties = {
 					type: 'string',
 					default: '',
 					description: 'The value to encode in the barcode',
+					displayOptions: {
+						show: {
+							type: ['barcode'],
+						},
+					},
+				},
+				{
+					displayName: 'Number Position',
+					name: 'position',
+					type: 'options',
+					options: BARCODE_POSITIONS,
+					default: 'OFF',
+					description: 'Where to display the barcode number',
 					displayOptions: {
 						show: {
 							type: ['barcode'],
@@ -321,14 +339,6 @@ const contentBlocksProperty: INodeProperties = {
 							type: 'boolean',
 							default: true,
 							description: 'Whether to calculate parity digit automatically for EAN formats',
-						},
-						{
-							displayName: 'Number Position',
-							name: 'position',
-							type: 'options',
-							options: BARCODE_POSITIONS,
-							default: 'BLW',
-							description: 'Where to display the barcode number',
 						},
 						{
 							displayName: 'Width',

@@ -42,7 +42,7 @@ export type CharacterEncoding =
 /**
  * Content block type
  */
-export type ContentBlockType = 'text' | 'barcode' | 'qrcode' | 'image';
+export type ContentBlockType = 'text' | 'barcode' | 'qrcode' | 'image' | 'line';
 
 /**
  * Base content block with common properties
@@ -112,9 +112,16 @@ export interface ImageContentBlock extends BaseContentBlock {
 }
 
 /**
+ * Horizontal line content block
+ */
+export interface LineContentBlock extends BaseContentBlock {
+	type: 'line';
+}
+
+/**
  * Union type for all content blocks
  */
-export type ContentBlock = TextContentBlock | BarcodeContentBlock | QRCodeContentBlock | ImageContentBlock;
+export type ContentBlock = TextContentBlock | BarcodeContentBlock | QRCodeContentBlock | ImageContentBlock | LineContentBlock;
 
 /**
  * Global formatting settings
