@@ -38,26 +38,6 @@ export class EscposPrinter implements INodeType {
 		inputs: [NodeConnectionTypes.Main],
 		outputs: [NodeConnectionTypes.Main],
 		usableAsTool: true,
-		credentials: [
-			{
-				name: 'escposPrinterNetworkApi',
-				required: false,
-				displayOptions: {
-					show: {
-						printer: ['network'],
-					},
-				},
-			},
-			{
-				name: 'escposPrinterUSBApi',
-				required: false,
-				displayOptions: {
-					show: {
-						printer: ['usb'],
-					},
-				},
-			},
-		],
 		properties: nodeProperties,
 	};
 
@@ -106,38 +86,32 @@ export class EscposPrinter implements INodeType {
 					throw new NodeOperationError(this.getNode(), 'No content blocks specified');
 				}
 
-				// Get credentials
-				const credentialsInput =
-					printerType === 'network'
-						? await this.getCredentials('escposPrinterNetworkApi')
-						: await this.getCredentials('escposPrinterUSBApi');
-
-				if (!credentialsInput) {
-					throw new NodeOperationError(
-						this.getNode(),
-						`No credentials configured for ${printerType} printer`,
-					);
-				}
-
-				// Build printer credentials object
+				// Get printer connection details from node parameters
 				const printerCredentials: PrinterCredentials = {
 					type: printerType as 'network' | 'usb',
 				};
 
-				const credentialsData = credentialsInput as {
-					ipAddress?: string;
-					port?: number;
-					devicePath?: string;
-				};
-
 				if (printerType === 'network') {
-					printerCredentials.ipAddress = credentialsData.ipAddress ?? '';
-					printerCredentials.port = credentialsData.port || 9100;
+					const networkIp = this.getNodeParameter('networkIp', itemIndex) as string;
+					const networkPort = this.getNodeParameter('networkPort', itemIndex, 9100) as number;
+
+					if (!networkIp) {
+						throw new NodeOperationError(this.getNode(), 'Network printer IP address is required');
+					}
+
+					printerCredentials.ipAddress = networkIp;
+					printerCredentials.port = networkPort || 9100;
 				} else {
-					printerCredentials.devicePath = credentialsData.devicePath ?? '';
+					const usbDevicePath = this.getNodeParameter('usbDevicePath', itemIndex) as string;
+
+					if (!usbDevicePath) {
+						throw new NodeOperationError(this.getNode(), 'USB printer device path is required');
+					}
+
+					printerCredentials.devicePath = usbDevicePath;
 				}
 
-				// Validate credentials
+				// Validate printer credentials
 				validatePrinterCredentials(printerCredentials);
 
 				// Create printer executor

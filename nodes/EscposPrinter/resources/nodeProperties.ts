@@ -37,6 +37,59 @@ const printerTypeProperty: INodeProperties = {
 };
 
 /**
+ * Network printer IP address property
+ */
+const networkIpProperty: INodeProperties = {
+	displayName: 'IP Address',
+	name: 'networkIp',
+	type: 'string',
+	default: '',
+	required: true,
+	description: 'IP address of the network printer',
+	placeholder: '192.168.1.100',
+	displayOptions: {
+		show: {
+			printer: ['network'],
+		},
+	},
+};
+
+/**
+ * Network printer port property
+ */
+const networkPortProperty: INodeProperties = {
+	displayName: 'Port',
+	name: 'networkPort',
+	type: 'number',
+	default: 9100,
+	required: true,
+	description: 'Port number (default: 9100)',
+	displayOptions: {
+		show: {
+			printer: ['network'],
+		},
+	},
+};
+
+/**
+ * USB printer device path property
+ */
+const usbDevicePathProperty: INodeProperties = {
+	displayName: 'Device Path',
+	name: 'usbDevicePath',
+	type: 'string',
+	default: '',
+	required: true,
+	description: 'USB device path (e.g., /dev/usb/lp0 on Linux, COM3 on Windows)',
+	placeholder: '/dev/usb/lp0',
+	displayOptions: {
+		show: {
+			printer: ['usb'],
+		},
+	},
+};
+
+/**
  * Content blocks - repeatable collection
  */
 const contentBlocksProperty: INodeProperties = {
@@ -476,6 +529,9 @@ const advancedSettingsSection: INodeProperties = {
  */
 export const nodeProperties: INodeProperties[] = [
 	printerTypeProperty,
+	networkIpProperty,
+	networkPortProperty,
+	usbDevicePathProperty,
 	contentBlocksProperty,
 	encodingProperty,
 	cutPaperProperty,

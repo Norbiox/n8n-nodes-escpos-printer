@@ -17,12 +17,13 @@ This n8n community node allows you to print receipts and labels using ESC/POS pr
 
 ## Technical details
 
-As n8n node it needs credentials to connect to the printer. There are two different credentials to pick from:
-
-- network printer credentials: IP and port (9100 by default)
-- USB printer credentials: device path (e.g. /dev/usb/lp0)
-
 The node uses the [escpos](https://www.npmjs.com/package/escpos) library to communicate with the printer.
+
+Printer connection details are configured directly in the node properties:
+- **Network Printer**: IP address and port (9100 by default)
+- **USB Printer**: Device path (e.g. /dev/usb/lp0)
+
+This allows for simple configuration without managing separate credentials.
 
 The node allows to use all settings supported by the [escpos](https://www.npmjs.com/package/escpos) library. However we should limit the amount of settings visible by default to the most common ones to keep the node simple and easy to use. The rest should be hidden behind an "Advanced" toggle.
 

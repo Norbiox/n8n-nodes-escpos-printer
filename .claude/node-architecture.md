@@ -12,12 +12,14 @@ The node is organized around a two-tier settings model:
 
 ### Common Settings
 ```
-├── Printer Credentials (required)
-│   ├── Network Printer
-│   │   ├── IP Address
-│   │   └── Port (default: 9100)
-│   └── USB Printer
-│       └── Device Path (e.g., /dev/usb/lp0)
+├── Printer Type (required, selector)
+│   ├── Network
+│   └── USB
+├── Network Printer Settings (shown when type = Network)
+│   ├── IP Address (required)
+│   └── Port (required, default: 9100)
+├── USB Printer Settings (shown when type = USB)
+│   └── Device Path (required, e.g., /dev/usb/lp0)
 ├── Content Blocks (repeatable collection)
 │   └── [Block 1, Block 2, Block 3, ...]
 ├── Encoding (default: 'UTF8')
@@ -160,39 +162,13 @@ Each block is independent with its own type and configuration.
 
 ---
 
-## Credentials Types
-
-### 1. Network Printer Credentials
-
-**Name**: `EscposPrinterNetwork`
-
-**Properties**:
-```
-├── IP Address (required, string)
-│   └── Example: "192.168.1.100"
-├── Port (required, number, default: 9100)
-│   └── Standard ESC/POS network port
-└── Name/Label (optional, for display)
-```
-
-### 2. USB Printer Credentials
-
-**Name**: `EscposPrinterUSB`
-
-**Properties**:
-```
-├── Device Path (required, string)
-│   └── Example: "/dev/usb/lp0" or "COM3"
-└── Name/Label (optional, for display)
-```
-
----
-
 ## Data Flow
 
 ### 1. Node Configuration (User Setup)
 ```
-User selects/creates credentials
+User selects printer type (Network or USB)
+        ↓
+User enters printer connection details (IP/port or device path)
         ↓
 User sets global settings (encoding, alignment, etc.)
         ↓
@@ -206,9 +182,9 @@ User configures each block (type, content, per-block overrides)
 ```
 Node receives input data
         ↓
-Validate credentials and input
+Validate printer connection details and input
         ↓
-Connect to printer (Network or USB)
+Connect to printer (Network or USB) based on configured type
         ↓
 For each block in order:
     ├─ Apply global settings as defaults
@@ -243,7 +219,10 @@ n8n captures and displays error
 ### Node Level
 ```
 Common Settings (always visible):
-  - Credentials
+  - Printer Type (Network or USB)
+  - Printer Connection Details:
+    * If Network: IP Address, Port
+    * If USB: Device Path
   - Content Blocks
   - Encoding
   - Cut Paper
@@ -276,27 +255,26 @@ Advanced:
 
 ## Implementation Priority
 
-### Phase 1: Credentials & Basic Infrastructure
-- [ ] Create credential types (Network, USB)
-- [ ] Setup n8n node scaffold
-- [ ] Implement credential selection and validation
+### Phase 1: Basic Infrastructure & Core Text Printing
+- [x] Setup n8n node scaffold
+- [x] Implement printer type selector and connection properties
+- [x] Implement text block type
+- [x] Connect to escpos library
+- [x] Implement global settings (encoding, alignment, etc.)
+- [x] Implement per-block overrides
 
-### Phase 2: Core Text Printing
-- [ ] Implement text block type
-- [ ] Connect to escpos library
-- [ ] Implement global settings (encoding, alignment, etc.)
-- [ ] Implement per-block overrides
+### Phase 2: Extended Content Types
+- [x] Implement barcode block type
+- [x] Implement QR code block type
+- [x] Implement image block type
 
-### Phase 3: Extended Content Types
-- [ ] Implement barcode block type
-- [ ] Implement QR code block type
-- [ ] Implement image block type
-
-### Phase 4: Polish & Testing
-- [ ] Error handling and messages
-- [ ] Edge case testing
-- [ ] Documentation
-- [ ] Package configuration
+### Phase 3: Polish & Testing
+- [x] Error handling and messages
+- [x] Connection timeout protection
+- [x] Proper device cleanup on errors
+- [ ] Additional edge case testing
+- [x] Documentation
+- [ ] Package configuration for npm
 
 ---
 
@@ -315,10 +293,10 @@ Advanced:
 - Errors stop execution immediately
 - Paper cut happens after all blocks, before connection close
 
-### Credential Types
-- User creates/selects one credential per print job
-- Same credential can be reused across multiple nodes
-- Prevents duplicating connection details
+### Printer Connection Configuration
+- Printer connection details (IP/port or device path) are configured directly in node properties
+- Each node maintains its own printer configuration
+- Simple configuration without separate credential management
 
 ### Data Mapping
 - All text inputs (content, URLs, values) support n8n expressions
@@ -330,23 +308,19 @@ Advanced:
 ## File Structure (Implementation)
 
 ```
-src/
-├── nodes/
-│   └── EscposPrinter/
-│       ├── EscposPrinter.node.ts (main node class)
-│       ├── types.ts (TypeScript types for blocks, settings)
-│       ├── descriptions/
-│       │   ├── nodeProperties.ts (all node-level properties)
-│       │   ├── blockProperties.ts (properties for each block type)
-│       │   └── credentialProperties.ts (credential field definitions)
-│       └── utils/
-│           ├── blockProcessor.ts (process each block type)
-│           └── settingsResolver.ts (merge global + per-block settings)
-├── credentials/
-│   ├── EscposPrinterNetwork.credentials.ts
-│   └── EscposPrinterUSB.credentials.ts
-└── utils/
-    └── printerConnection.ts (handle network/USB connections)
+nodes/
+└── EscposPrinter/
+    ├── EscposPrinter.node.ts (main node class)
+    ├── types.ts (TypeScript types for blocks, settings, credentials)
+    ├── constants.ts (constants for options, formats, encodings)
+    ├── resources/
+    │   └── nodeProperties.ts (all node-level properties definition)
+    └── utils/
+        ├── index.ts (utility exports)
+        ├── printerExecutor.ts (handle escpos communication, text/barcode/QR/image printing)
+        ├── settingsResolver.ts (merge global + per-block settings)
+        ├── validators.ts (validation functions for blocks and credentials)
+        └── helpers.ts (utility helper functions)
 ```
 
 ---
@@ -356,5 +330,7 @@ src/
 - This architecture prioritizes simplicity and flexibility
 - Per-block overrides give power users full control
 - Global defaults reduce repetition for common settings
-- Error handling is intentionally simple (fail fast)
-- Can be extended later with middleware, queuing, etc.
+- Error handling includes timeout protection to prevent hangs
+- Printer connection details are configured directly in node properties (no separate credentials)
+- Each node maintains its own printer configuration for ease of use
+- Can be extended later with middleware, queuing, printer auto-detection, etc.

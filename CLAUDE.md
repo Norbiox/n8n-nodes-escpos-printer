@@ -18,8 +18,8 @@ This is an n8n community node that enables users to print receipts and labels us
 - **Printer Communication**: [`escpos`](https://www.npmjs.com/package/escpos) npm library
 - **USB Support**: May require additional dependencies for USB connectivity
 
-### Credentials System
-Two credential types managed separately:
+### Printer Connection Configuration
+Printer connection details are configured directly in node properties (no separate credentials):
 1. **Network Printer**: IP address + port (default: 9100)
 2. **USB Printer**: Device path (e.g., `/dev/usb/lp0`)
 
@@ -33,13 +33,13 @@ Two credential types managed separately:
 Based on [n8n custom nodes documentation](https://docs.n8n.io/integrations/creating-nodes/overview/):
 
 - **Node Class**: Implement INodeType interface
-- **Credentials**: Define separate classes for Network and USB credentials
-- **Properties**: Configure inputs, outputs, and settings
+- **Properties**: Configure printer connection (IP/port or device path), content blocks, and print settings
 - **Execution**: Implement execute() method for print operations
 
 ### Key n8n Patterns
-- Credential selection and validation
-- Dynamic property visibility (Advanced toggle)
+- Conditional property display (show/hide based on printer type)
+- Dynamic property visibility (Advanced toggle for formatting options)
+- Repeatable collection for content blocks
 - Error handling and user feedback
 - Data validation and type safety
 
@@ -48,18 +48,18 @@ Based on [n8n custom nodes documentation](https://docs.n8n.io/integrations/creat
 ### Implementation Files
 ```
 n8n-nodes-escpos-printer/
-├── src/
-│   ├── nodes/
-│   │   └── EscposPrinter/
-│   │       ├── EscposPrinter.node.ts (main node)
-│   │       └── descriptions/
-│   │           ├── properties.ts (node properties)
-│   │           └── credentials.ts (credential definitions)
-│   ├── credentials/
-│   │   ├── NetworkPrinterCredentials.ts
-│   │   └── UsbPrinterCredentials.ts
-│   └── utils/
-│       └── printer.ts (escpos wrapper/helpers)
+├── nodes/
+│   └── EscposPrinter/
+│       ├── EscposPrinter.node.ts (main node)
+│       ├── types.ts (TypeScript types)
+│       ├── constants.ts (constants for options)
+│       ├── resources/
+│       │   └── nodeProperties.ts (node properties)
+│       └── utils/
+│           ├── printerExecutor.ts (escpos communication)
+│           ├── settingsResolver.ts (settings merging)
+│           ├── validators.ts (validation logic)
+│           └── index.ts (utilities export)
 ├── README.md (user documentation)
 ├── SEED.md (project seed)
 └── CLAUDE.md (this file)
@@ -73,9 +73,8 @@ n8n-nodes-escpos-printer/
 ## Development Approach
 
 ### Phase 1: Project Setup
-- [ ] Configure n8n node project structure
-- [ ] Setup TypeScript, build tools, and dependencies
-- [ ] Create credential classes (Network & USB)
+- [x] Configure n8n node project structure
+- [x] Setup TypeScript, build tools, and dependencies
 
 ### Phase 2: Core Functionality
 - [ ] Implement basic printer connection logic
@@ -123,8 +122,8 @@ The node will be available through **both channels** for maximum accessibility:
 
 ### Security
 - Validate and sanitize input data
-- Handle credentials securely (use n8n credential system)
-- No hardcoded printer settings or credentials
+- No hardcoded printer settings or connection details
+- Printer connection details are stored in node configuration (treated as sensitive by n8n)
 
 ## References
 
@@ -138,7 +137,9 @@ The node will be available through **both channels** for maximum accessibility:
 - escpos library handles low-level ESC/POS protocol
 - Property/setting organization will be crucial for UX
 - Consider printer model selection/detection if needed
-- Error handling should cover printer offline, connection failures, etc.
+- Error handling should cover printer offline, connection failures, timeouts, etc.
+- Printer connection details are configured directly in node properties for simplicity
+- No need to manage separate credentials - configuration is stored in the node itself
 
 ---
 
