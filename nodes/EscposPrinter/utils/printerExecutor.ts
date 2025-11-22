@@ -6,6 +6,7 @@
  * Uses setTimeout/clearTimeout for timeout protection to prevent printer hangs
  */
 
+import { sleep } from 'n8n-workflow';
 import type { ResolvedBlockSettings } from '../types';
 
 /**
@@ -78,10 +79,7 @@ export class EscposPrinterExecutor implements IPrinterExecutor {
 				const Escpos = require('escpos');
 				let device: any;
 
-				// Set timeout for entire operation (30 seconds)
-				timeoutHandle = setTimeout(() => {
-					safeReject(new Error('Print job timed out after 30 seconds'));
-					// Try to force close device
+				const closeDevice = () => {
 					try {
 						if (device) {
 							device.close(() => {
@@ -91,6 +89,12 @@ export class EscposPrinterExecutor implements IPrinterExecutor {
 					} catch {
 						/* ignore */
 					}
+				};
+
+				// Set timeout for entire operation (30 seconds)
+				timeoutHandle = setTimeout(() => {
+					closeDevice();
+					safeReject(new Error('Print job timed out after 30 seconds'));
 				}, 30000);
 
 				// Create device
@@ -104,18 +108,21 @@ export class EscposPrinterExecutor implements IPrinterExecutor {
 					const { USB } = Escpos;
 					device = new USB(this.connectionOptions.path);
 				} else {
+					closeDevice();
 					safeReject(new Error(`Unknown connection type: ${this.connectionType}`));
 					return;
 				}
 
 				// Add error handler to device
 				device.on('error', (err: Error) => {
+					closeDevice();
 					safeReject(new Error(`Device error: ${err.message}`));
 				});
 
 				// Open device and execute all commands
 				device.open((err: Error | null) => {
 					if (err) {
+						closeDevice();
 						safeReject(new Error(`Failed to open printer: ${err.message}`));
 						return;
 					}
@@ -146,6 +153,7 @@ export class EscposPrinterExecutor implements IPrinterExecutor {
 						// If there are no async operations, proceed to cut and close
 						if (qrcodeCount === 0 && imageCount === 0) {
 							if (shouldCut) {
+								printer.newLine();
 								printer.cut();
 							}
 							printer.close();
@@ -178,17 +186,19 @@ export class EscposPrinterExecutor implements IPrinterExecutor {
 										if (qrErr) {
 											if (!hasError) {
 												hasError = true;
+												closeDevice();
 												safeReject(new Error(`Failed to print QR code: ${qrErr.message}`));
 											}
 											return;
 										}
 
 										completedCount++;
-										printer.align('lt').newLine();
+										printer.align('lt');
 
 										// If all async operations are done
 										if (completedCount === asyncOperationCount) {
 											if (shouldCut) {
+												printer.newLine();
 												printer.cut();
 											}
 											printer.close();
@@ -209,17 +219,19 @@ export class EscposPrinterExecutor implements IPrinterExecutor {
 										if (imgErr) {
 											if (!hasError) {
 												hasError = true;
+												closeDevice();
 												safeReject(new Error(`Failed to print image: ${imgErr.message}`));
 											}
 											return;
 										}
 
 										completedCount++;
-										printer.align('lt').newLine();
+										printer.align('lt');
 
 										// If all async operations are done
 										if (completedCount === asyncOperationCount) {
 											if (shouldCut) {
+												printer.newLine();
 												printer.cut();
 											}
 											printer.close();
@@ -236,6 +248,7 @@ export class EscposPrinterExecutor implements IPrinterExecutor {
 							}
 						}
 					} catch (error) {
+						closeDevice();
 						if (error instanceof Error) {
 							safeReject(new Error(`Print job failed: ${error.message}`));
 						} else {
@@ -289,25 +302,16 @@ export class EscposPrinterExecutor implements IPrinterExecutor {
 		// Apply alignment
 		printer.align(this.mapAlignment(settings.alignment));
 
-		// Apply styling
-		const style: string[] = [];
-		if (settings.bold) {
-			style.push('B');
-		}
-		if (settings.underline) {
-			style.push('U');
-		}
+		// Apply reverse mode if enabled
 		if (settings.reverseMode) {
-			style.push('R');
+			printer.setReverseColors(true);
 		}
 
-		if (style.length > 0) {
-			printer.style(style.join(''));
-		}
-
-		// Apply size
+		// Apply size (escpos library only supports size 1 or 2)
 		if (settings.width || settings.height) {
-			printer.size(settings.width || 1, settings.height || 1);
+			const width = Math.min(2, Math.max(1, settings.width || 1)) as 1 | 2;
+			const height = Math.min(2, Math.max(1, settings.height || 1)) as 1 | 2;
+			printer.size(width, height);
 		}
 
 		// Apply font
@@ -315,11 +319,23 @@ export class EscposPrinterExecutor implements IPrinterExecutor {
 			printer.font('B');
 		}
 
+		// Apply styling with string format (matching escpos examples)
+		// 'b' = bold, 'u' = underline, 'bu' = both
+		if (settings.bold || settings.underline) {
+			let styleStr = '';
+			if (settings.bold) styleStr += 'B';
+			if (settings.underline) styleStr += 'U';
+			printer.style(styleStr);
+		}
+
 		// Print text
-		printer.text(content).newLine();
+		printer.text(content);
 
 		// Reset to defaults
-		printer.align('lt').style('normal').size(1, 1).font('A');
+		if (settings.reverseMode) {
+			printer.setReverseColors(false);
+		}
+		printer.style('normal').align('lt').size(1, 1).font('A');
 	}
 
 	/**
@@ -341,11 +357,11 @@ export class EscposPrinterExecutor implements IPrinterExecutor {
 			barcodeOpts.position = this.mapBarcodePosition(settings.barcodePosition);
 		}
 
-		// Get barcode format - ensure it's valid
-		const format = settings.barcodeFormat || 'CODE39';
+		// Get barcode format and convert from our format (UPC-A) to escpos format (UPC_A)
+		const format = (settings.barcodeFormat || 'CODE39').replace(/-/g, '_');
 
 		// Print barcode
-		printer.barcode(value, format, barcodeOpts).newLine();
+		printer.barcode(value, format, barcodeOpts);
 
 		// Reset alignment
 		printer.align('lt');
