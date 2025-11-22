@@ -1,8 +1,9 @@
-/* eslint-disable @n8n/community-nodes/no-restricted-imports, @typescript-eslint/no-require-imports, @typescript-eslint/no-explicit-any */
+/* eslint-disable @n8n/community-nodes/no-restricted-imports, @typescript-eslint/no-require-imports, @typescript-eslint/no-explicit-any, @n8n/community-nodes/no-restricted-globals */
 /**
  * Printer executor
  * Handles actual communication with escpos printers
  * Note: This file uses escpos library which requires suppress eslint rules for local development
+ * Uses setTimeout/clearTimeout for timeout protection to prevent printer hangs
  */
 
 import type { ResolvedBlockSettings } from '../types';
@@ -48,9 +49,49 @@ export class EscposPrinterExecutor implements IPrinterExecutor {
 		shouldCut: boolean,
 	): Promise<void> {
 		return new Promise<void>((resolve, reject) => {
+			let timeoutHandle: NodeJS.Timeout | null = null;
+			let isResolved = false;
+
+			const cleanup = () => {
+				if (timeoutHandle) {
+					clearTimeout(timeoutHandle);
+				}
+			};
+
+			const safeResolve = () => {
+				if (!isResolved) {
+					isResolved = true;
+					cleanup();
+					resolve();
+				}
+			};
+
+			const safeReject = (error: Error) => {
+				if (!isResolved) {
+					isResolved = true;
+					cleanup();
+					reject(error);
+				}
+			};
+
 			try {
 				const Escpos = require('escpos');
 				let device: any;
+
+				// Set timeout for entire operation (30 seconds)
+				timeoutHandle = setTimeout(() => {
+					safeReject(new Error('Print job timed out after 30 seconds'));
+					// Try to force close device
+					try {
+						if (device) {
+							device.close(() => {
+								/* ignore */
+							});
+						}
+					} catch {
+						/* ignore */
+					}
+				}, 30000);
 
 				// Create device
 				if (this.connectionType === 'network') {
@@ -63,14 +104,19 @@ export class EscposPrinterExecutor implements IPrinterExecutor {
 					const { USB } = Escpos;
 					device = new USB(this.connectionOptions.path);
 				} else {
-					reject(new Error(`Unknown connection type: ${this.connectionType}`));
+					safeReject(new Error(`Unknown connection type: ${this.connectionType}`));
 					return;
 				}
+
+				// Add error handler to device
+				device.on('error', (err: Error) => {
+					safeReject(new Error(`Device error: ${err.message}`));
+				});
 
 				// Open device and execute all commands
 				device.open((err: Error | null) => {
 					if (err) {
-						reject(new Error(`Failed to open printer: ${err.message}`));
+						safeReject(new Error(`Failed to open printer: ${err.message}`));
 						return;
 					}
 
@@ -105,9 +151,9 @@ export class EscposPrinterExecutor implements IPrinterExecutor {
 							printer.close();
 							device.close((closeErr: Error | null) => {
 								if (closeErr) {
-									reject(new Error(`Failed to close printer: ${closeErr.message}`));
+									safeReject(new Error(`Failed to close printer: ${closeErr.message}`));
 								} else {
-									resolve();
+									safeResolve();
 								}
 							});
 						} else {
@@ -132,7 +178,7 @@ export class EscposPrinterExecutor implements IPrinterExecutor {
 										if (qrErr) {
 											if (!hasError) {
 												hasError = true;
-												reject(new Error(`Failed to print QR code: ${qrErr.message}`));
+												safeReject(new Error(`Failed to print QR code: ${qrErr.message}`));
 											}
 											return;
 										}
@@ -148,9 +194,9 @@ export class EscposPrinterExecutor implements IPrinterExecutor {
 											printer.close();
 											device.close((closeErr: Error | null) => {
 												if (closeErr) {
-													reject(new Error(`Failed to close printer: ${closeErr.message}`));
+													safeReject(new Error(`Failed to close printer: ${closeErr.message}`));
 												} else {
-													resolve();
+													safeResolve();
 												}
 											});
 										}
@@ -163,7 +209,7 @@ export class EscposPrinterExecutor implements IPrinterExecutor {
 										if (imgErr) {
 											if (!hasError) {
 												hasError = true;
-												reject(new Error(`Failed to print image: ${imgErr.message}`));
+												safeReject(new Error(`Failed to print image: ${imgErr.message}`));
 											}
 											return;
 										}
@@ -179,9 +225,9 @@ export class EscposPrinterExecutor implements IPrinterExecutor {
 											printer.close();
 											device.close((closeErr: Error | null) => {
 												if (closeErr) {
-													reject(new Error(`Failed to close printer: ${closeErr.message}`));
+													safeReject(new Error(`Failed to close printer: ${closeErr.message}`));
 												} else {
-													resolve();
+													safeResolve();
 												}
 											});
 										}
@@ -191,17 +237,17 @@ export class EscposPrinterExecutor implements IPrinterExecutor {
 						}
 					} catch (error) {
 						if (error instanceof Error) {
-							reject(new Error(`Print job failed: ${error.message}`));
+							safeReject(new Error(`Print job failed: ${error.message}`));
 						} else {
-							reject(error);
+							safeReject(new Error(`Print job failed: ${JSON.stringify(error)}`));
 						}
 					}
 				});
 			} catch (error) {
 				if (error instanceof Error) {
-					reject(new Error(`Printer initialization failed: ${error.message}`));
+					safeReject(new Error(`Printer initialization failed: ${error.message}`));
 				} else {
-					reject(error);
+					safeReject(new Error(`Printer initialization failed: ${JSON.stringify(error)}`));
 				}
 			}
 		});
