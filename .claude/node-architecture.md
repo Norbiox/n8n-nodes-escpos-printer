@@ -90,6 +90,11 @@ Each block is independent with its own type and configuration.
 │   ├── CODE39
 │   ├── ITF
 │   └── NW7
+├── Number Position (default: 'OFF')
+│   ├── OFF - Don't display barcode number
+│   ├── ABV - Display above barcode
+│   ├── BLW - Display below barcode
+│   └── BTH - Display both above and below
 └── Description (optional)
 ```
 
@@ -106,14 +111,11 @@ Each block is independent with its own type and configuration.
 ├── Font (default: 'A')
 │   ├── Font A
 │   └── Font B
-├── Position (default: 'BLW')
-│   ├── OFF - Don't display barcode number
-│   ├── ABV - Display above barcode
-│   ├── BLW - Display below barcode
-│   └── BTH - Display both above and below
 └── Include Parity (checkbox, default: ON)
     └── For EAN formats: automatically calculate parity digit
 ```
+
+**Default Behavior**: By default, barcodes print **without numbers** (position: OFF). Use "Number Position" field to display them.
 
 ### Block: QR Code
 
@@ -159,6 +161,27 @@ Each block is independent with its own type and configuration.
 │   └── Image height in pixels/units
 └── Font (default: 'A' from global)
 ```
+
+**Status**: ⚠️ **Not yet fully tested** - Image block type is implemented but comprehensive testing and validation are pending.
+
+### Block: Horizontal Line
+
+**Common Settings**:
+```
+├── Type: "line"
+└── Description (optional)
+```
+
+**Advanced Settings**: None
+
+**Details**:
+- Uses escpos library's native `drawLine()` function
+- Prints a horizontal line across the full printer width
+- No configuration needed - automatic line drawing
+- No styling or alignment options
+- Useful for dividing sections on receipts
+
+**Status**: ✅ **Implemented and working**
 
 ---
 
@@ -255,7 +278,7 @@ Advanced:
 
 ## Implementation Priority
 
-### Phase 1: Basic Infrastructure & Core Text Printing
+### Phase 1: Basic Infrastructure & Core Text Printing ✅ COMPLETE
 - [x] Setup n8n node scaffold
 - [x] Implement printer type selector and connection properties
 - [x] Implement text block type
@@ -263,18 +286,41 @@ Advanced:
 - [x] Implement global settings (encoding, alignment, etc.)
 - [x] Implement per-block overrides
 
-### Phase 2: Extended Content Types
+### Phase 2: Extended Content Types ✅ MOSTLY COMPLETE
 - [x] Implement barcode block type
+  - [x] All barcode formats (UPC-A, UPC-E, EAN13, EAN8, CODE39, ITF, NW7)
+  - [x] Barcode number position (OFF, ABV, BLW, BTH)
+  - [x] Default to no numbers (OFF)
 - [x] Implement QR code block type
+  - [x] Default center alignment
+  - [x] Configurable dimensions
 - [x] Implement image block type
+  - ⚠️ **Not fully tested** - Implementation exists but needs comprehensive testing
+- [x] Implement horizontal line block type
+  - [x] Native escpos `drawLine()` function
+  - [x] No configuration needed
 
-### Phase 3: Polish & Testing
+### Phase 3: Polish & Features ✅ MOSTLY COMPLETE
 - [x] Error handling and messages
-- [x] Connection timeout protection
+- [x] Connection timeout protection (30 second timeout)
 - [x] Proper device cleanup on errors
+- [x] Content block reordering (drag-and-drop)
+- [x] Text formatting fixes (bold, underline, reverse mode all working)
+- [x] Default alignment values for all block types
+- [x] Documentation (README, CHANGELOG)
+- [x] Paper cutting with spacing (blank line before cut)
 - [ ] Additional edge case testing
-- [x] Documentation
 - [ ] Package configuration for npm
+
+### Future Features (Not in Current Scope)
+- [ ] **Empty Lines Block** - Block type for adding one or more blank lines for spacing
+- [ ] **Emphasis/Tables Block** - Formatted table or boxed content with borders
+- [ ] **Image Printing Testing** - Comprehensive testing and validation of image printing
+- [ ] **npm Package Publishing** - Publish to npm registry
+- [ ] **Batch Operations** - Queue multiple print jobs
+- [ ] **Printer Auto-Detection** - Automatic discovery of available printers
+- [ ] **Print History** - Track/log print operations
+- [ ] **Print Preview** - Visual preview before printing
 
 ---
 
@@ -333,4 +379,3 @@ nodes/
 - Error handling includes timeout protection to prevent hangs
 - Printer connection details are configured directly in node properties (no separate credentials)
 - Each node maintains its own printer configuration for ease of use
-- Can be extended later with middleware, queuing, printer auto-detection, etc.

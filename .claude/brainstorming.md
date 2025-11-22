@@ -143,8 +143,34 @@ No special error handling or recovery logic at this stage. Can be enhanced later
 
 ---
 
+## Future Features Deferred (Not in Current Scope)
+
+**Question**: What additional features could enhance the node in the future?
+
+**Decision**: ✅ **Defer advanced features to future versions**
+
+These features are good ideas but are deferred to keep the current release focused and maintainable:
+
+1. **Empty Lines Block**
+   - Allow users to add configurable blank lines for spacing
+   - Currently: Users can use multiple text blocks with empty strings
+   - Future: Dedicated block type for cleaner UI
+
+2. **Emphasis/Tables Block**
+   - Formatted table output with and without borders
+   - Boxed content sections
+   - Future enhancement once core features are stable
+
+3. **Image Printing Comprehensive Testing**
+   - Image block is implemented but needs extensive real-world testing
+   - Different image formats, sizes, and printer compatibility
+   - Future: Create test suite and document best practices
+
+---
+
 ## Notes
 
 - All decisions should be based on escpos library capabilities
 - UX simplicity is a key goal (hide complexity in Advanced settings)
 - Consider real-world printing workflows when making decisions
+- Current implementation prioritizes core printing reliability over feature breadth
